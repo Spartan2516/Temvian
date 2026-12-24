@@ -1,0 +1,95 @@
+{
+  "environment": {
+    "os": "Windows 11",
+    "processor": "Intel64 Family 6 Model 198 Stepping 2, GenuineIntel",
+    "logical_cpus": 20,
+    "memory_gb": 15.7,
+    "python": "3.12.10",
+    "duckdb": "2.0.1",
+    "temvian": "0.1.0"
+  },
+  "repeats": 3,
+  "results": [
+    {
+      "records": 10000,
+      "predictions": 2000,
+      "features": 5,
+      "reconstruct": {
+        "median_seconds": 0.081,
+        "min_seconds": 0.079,
+        "max_seconds": 0.089,
+        "peak_memory_mb": 114,
+        "confirmed": null
+      },
+      "audit": {
+        "median_seconds": 0.413,
+        "min_seconds": 0.411,
+        "max_seconds": 0.414,
+        "peak_memory_mb": 130,
+        "confirmed": 7901
+      },
+      "reference": {
+        "median_seconds": 0.085,
+        "values_compared": 10000,
+        "mismatches": 0
+      }
+    },
+    {
+      "records": 100000,
+      "predictions": 20000,
+      "features": 5,
+      "reconstruct": {
+        "median_seconds": 0.211,
+        "min_seconds": 0.209,
+        "max_seconds": 0.215,
+        "peak_memory_mb": 170,
+        "confirmed": null
+      },
+      "audit": {
+        "median_seconds": 1.079,
+        "min_seconds": 1.07,
+        "max_seconds": 1.15,
+        "peak_memory_mb": 262,
+        "confirmed": 79690
+      }
+    },
+    {
+      "records": 1000000,
+      "predictions": 200000,
+      "features": 5,
+      "reconstruct": {
+        "median_seconds": 0.657,
+        "min_seconds": 0.656,
+        "max_seconds": 0.661,
+        "peak_memory_mb": 547,
+        "confirmed": null
+      },
+      "audit": {
+        "median_seconds": 5.024,
+        "min_seconds": 4.903,
+        "max_seconds": 5.129,
+        "peak_memory_mb": 1184,
+        "confirmed": 796754
+      }
+    },
+    {
+      "records": 5000000,
+      "predictions": 1000000,
+      "features": 5,
+      "reconstruct": {
+        "median_seconds": 2.797,
+        "min_seconds": 2.646,
+        "max_seconds": 3.1,
+        "peak_memory_mb": 1791,
+        "confirmed": null
+      },
+      "audit": {
+        "median_seconds": 21.092,
+        "min_seconds": 21.075,
+        "max_seconds": 21.875,
+        "peak_memory_mb": 5978,
+        "confirmed": 3977987
+      }
+    }
+  ]
+}

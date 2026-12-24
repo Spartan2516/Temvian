@@ -1,0 +1,98 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "temvian"
+version = "0.1.0"
+description = "Local-first auditing engine that finds temporal data leakage in ML datasets by rebuilding what was known at prediction time."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Yash Patel" }]
+keywords = [
+  "data-leakage",
+  "point-in-time",
+  "feature-engineering",
+  "machine-learning",
+  "data-quality",
+  "duckdb",
+]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Science/Research",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Typing :: Typed",
+]
+dependencies = [
+  "duckdb>=1.4",
+  "pyarrow>=17",
+  "pydantic>=2.7",
+  "pyyaml>=6.0",
+  "tzdata>=2024.1; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+demo = ["scikit-learn>=1.5", "numpy>=1.26"]
+dev = [
+  "temvian[demo]",
+  "build>=1.2",
+  "hypothesis>=6.100",
+  "mypy>=1.10",
+  "psutil>=5.9",
+  "pytest>=8.2",
+  "pytest-cov>=5.0",
+  "ruff>=0.6",
+  "types-PyYAML",
+]
+
+[project.scripts]
+temvian = "temvian.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/Spartan2516/Temvian"
+Issues = "https://github.com/Spartan2516/Temvian/issues"
+Changelog = "https://github.com/Spartan2516/Temvian/blob/main/CHANGELOG.md"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/temvian"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "examples", "README.md", "LICENSE", "CHANGELOG.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = ["slow: trains models or audits the full demonstration dataset"]
+
+[tool.coverage.run]
+branch = true
+source = ["temvian"]
+
+[tool.coverage.report]
+exclude_also = ["if TYPE_CHECKING:"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "C4", "PT"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+files = ["src/temvian"]
+
+[[tool.mypy.overrides]]
+module = ["sklearn.*", "pyarrow.*", "duckdb.*", "numpy.*"]
+ignore_missing_imports = true
+follow_imports = "skip"

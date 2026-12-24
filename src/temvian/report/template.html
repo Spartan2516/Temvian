@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>Temvian audit</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #5f5f5f;
+  --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,.12);
+  --known: #257de0; --bad: #dc3c3d; --warn: #b87900; --good: #006c10; --muted: #8a8a8a;
+  --bad-wash: rgba(220,60,61,.07); --hover: rgba(37,125,224,.08);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #a6a6a6;
+    --grid: #303030; --axis: #5a5a5a; --border: rgba(255,255,255,.13);
+    --known: #338ced; --bad: #eb6263; --warn: #fbb315; --good: #53c556; --muted: #8a8a8a;
+    --bad-wash: rgba(235,98,99,.10); --hover: rgba(51,140,237,.13);
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1120px; margin: 0 auto; padding: 32px 24px 64px; }
+h1 { font-size: 30px; line-height: 1.2; margin: 6px 0 8px; font-weight: 650; text-wrap: balance; max-width: 26em; }
+h2 { font-size: 19px; margin: 0 0 4px; font-weight: 650; }
+p { margin: 0 0 12px; max-width: 82ch; }
+.quiet { color: var(--ink-2); }
+.top { display: flex; justify-content: space-between; gap: 16px; color: var(--ink-2); font-size: 13px; flex-wrap: wrap; }
+.verdict { font-weight: 650; }
+.verdict.fail { color: var(--bad); } .verdict.pass { color: var(--good); }
+section { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 22px 24px; margin-top: 18px; }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; padding: 18px 0; }
+.tile { padding: 0 24px; border-left: 1px solid var(--grid); }
+.tile:first-child { border-left: 0; }
+.tile .label { color: var(--ink-2); font-size: 13px; }
+.tile .value { font-size: 28px; font-weight: 650; line-height: 1.25; }
+.tile .note { color: var(--ink-2); font-size: 13px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th { text-align: left; font-weight: 600; color: var(--ink-2); font-size: 13px; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--axis); white-space: nowrap; }
+td { padding: 7px 12px 7px 0; border-bottom: 1px solid var(--grid); vertical-align: top; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+code, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 13px; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 16px; margin: 12px 0; align-items: end; }
+label.field { display: grid; gap: 3px; font-size: 13px; color: var(--ink-2); }
+select, input { font: inherit; font-size: 14px; color: var(--ink); background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; padding: 6px 8px; min-width: 200px; }
+:focus-visible { outline: 2px solid var(--known); outline-offset: 2px; }
+.answer { display: flex; flex-wrap: wrap; gap: 8px 40px; margin: 10px 0 6px; }
+.answer div span { display: block; color: var(--ink-2); font-size: 13px; }
+.answer div b { font-size: 20px; font-weight: 650; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 13px; color: var(--ink-2); margin: 8px 0; }
+.legend svg { vertical-align: -2px; margin-right: 5px; }
+svg text { fill: var(--ink); font: 12.5px system-ui, -apple-system, "Segoe UI", sans-serif; }
+svg text.q { fill: var(--ink-2); }
+svg .row:hover .hit, svg .row:focus .hit { fill: var(--hover); }
+svg .row:focus { outline: none; }
+.status { white-space: nowrap; }
+.status::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--muted); }
+.status.confirmed::before { background: var(--bad); }
+.status.suspicious::before { background: var(--warn); border-radius: 0; transform: rotate(45deg); }
+.status.unverifiable::before { background: transparent; border: 2px solid var(--muted); }
+.changed { font-weight: 650; }
+.was { color: var(--ink-2); text-decoration: line-through; margin-right: 6px; }
+tr.pick { cursor: pointer; } tr.pick:hover td { background: var(--hover); }
+tr.pick button { all: unset; cursor: pointer; color: var(--known); font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+tr.pick button:focus-visible { outline: 2px solid var(--known); }
+tr.detail > td { background: var(--page); padding: 10px 14px; }
+.share { display: inline-block; height: 10px; background: var(--bad); border-radius: 0 4px 4px 0; vertical-align: middle; }
+.share-cell { min-width: 190px; white-space: nowrap; }
+#tip { position: fixed; z-index: 9; pointer-events: none; background: var(--ink); color: var(--page); padding: 8px 10px; border-radius: 6px; font-size: 13px; line-height: 1.45; max-width: 340px; display: none; white-space: pre-line; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; } .two section { min-width: 0; }
+details summary { cursor: pointer; color: var(--ink-2); font-size: 14px; }
+pre { overflow: auto; max-height: 340px; background: var(--page); padding: 12px; border-radius: 6px; font-size: 12.5px; }
+@media (max-width: 800px) {
+  main { padding: 20px 14px 48px; } h1 { font-size: 24px; }
+  .tiles { grid-template-columns: 1fr 1fr; row-gap: 16px; } .tile:nth-child(3) { border-left: 0; }
+  .two { grid-template-columns: 1fr; gap: 0; } section { padding: 18px 16px; }
+  .tiles { padding: 18px 0; } .tile { padding: 0 16px; }
+}
+@media print { section { break-inside: avoid; } .controls { display: none; } }
+</style>
+</head>
+<body>
+<main id="app"><noscript>This report needs JavaScript to draw its charts. The same results are in audit.json and findings.csv.</noscript></main>
+<div id="tip" role="status"></div>
+<script type="application/json" id="data">__TEMVIAN_DATA__</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("data").textContent);
+const S = D.summary, T = S.totals, app = document.getElementById("app"), tip = document.getElementById("tip");
+const KIND = {
+  future_event: "Happened after the prediction",
+  late_arrival: "Happened before, arrived after",
+  future_correction: "Corrected after the prediction",
+  unknown_availability: "Arrival time unknown",
+  assumed_availability: "Late under the assumed delay",
+  replaced: "Already replaced by a newer version",
+  known: "Known at prediction time",
+};
+const REASON = {
+  temporal_violation: "Used records that were not available yet",
+  latent_exposure: "Read unavailable records, same value by coincidence",
+  unexplained_mismatch: "Differs from the corrected value for an unknown reason",
+  assumed_availability: "Depends on an assumed arrival delay",
+  unknown_availability: "Arrival time missing, cannot be verified",
+  missing_observation: "Missing from the observed features",
+};
+const SVG = "http://www.w3.org/2000/svg";
+function el(tag, attrs, ...kids) {
+  const svg = attrs && attrs.svg, node = svg ? document.createElementNS(SVG, tag) : document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "svg" || v == null) continue;
+    if (k.startsWith("on")) node.addEventListener(k.slice(2), v); else node.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) if (kid != null) node.append(kid);
+  return node;
+}
+const s = (tag, attrs, ...kids) => el(tag, { ...attrs, svg: true }, ...kids);
+const int = n => Number(n).toLocaleString("en-US");
+const pct = (a, b) => { if (!b) return "0%"; const p = 100 * a / b; return p > 0 && p < 1 ? "<1%" : p > 99 && p < 100 ? ">99%" : Math.round(p) + "%"; };
+function val(v) {
+  if (v == null) return "missing";
+  if (/^-?\d+(\.\d+)?(e[+-]?\d+)?$/i.test(v)) { const n = Number(v); return Number.isInteger(n) ? int(n) : n.toLocaleString("en-US", { maximumSignificantDigits: 5 }); }
+  return String(v);
+}
+function span(sec) {
+  const a = Math.abs(sec);
+  if (a < 60) return `${+sec.toFixed(a < 1 ? 6 : 0)} s`;
+  if (a < 3600) return `${Math.round(sec / 60)} min`;
+  if (a < 172800) return `${+(sec / 3600).toFixed(1)} h`;
+  return `${+(sec / 86400).toFixed(1)} days`;
+}
+const when = t => t ? t.slice(0, 16).replace("T", " ") + " UTC" : "unknown";
+const secs = n => n < 1 ? `${Math.round(n * 1000)} ms` : `${n.toFixed(2)} s`;
+function hover(node, text) {
+  const show = (x, y) => { tip.textContent = text; tip.style.display = "block"; const r = tip.getBoundingClientRect();
+    tip.style.left = Math.max(4, Math.min(x + 14, innerWidth - r.width - 8)) + "px"; tip.style.top = Math.max(4, y + 18 + r.height > innerHeight ? y - r.height - 10 : y + 18) + "px"; };
+  node.addEventListener("mousemove", e => show(e.clientX, e.clientY));
+  node.addEventListener("mouseleave", () => tip.style.display = "none");
+  node.addEventListener("focus", () => { const r = node.getBoundingClientRect(); show(r.left + 40, r.top); });
+  node.addEventListener("blur", () => tip.style.display = "none");
+}
+function table(heads, rows, nums = []) {
+  return el("div", { class: "scroll" }, el("table", {},
+    el("thead", {}, el("tr", {}, heads.map((h, i) => el("th", { class: nums.includes(i) ? "num" : null, scope: "col" }, h)))),
+    el("tbody", {}, rows.map(r => el("tr", {}, r.map((c, i) => el("td", { class: nums.includes(i) ? "num" : null }, c)))))));
+}
+const status = name => el("span", { class: `status ${name}` }, name[0].toUpperCase() + name.slice(1));
+
+/* Headline */
+const runs = D.models ? Object.fromEntries(D.models.runs.map(r => [r.key, r])) : null;
+const auc = k => runs[k].metrics.roc_auc.toFixed(2);
+let title, lead;
+if (runs && runs.leaky_offline && runs.leaky_live && T.confirmed) {
+  title = `This model scored ${auc("leaky_offline")} offline. With only the information it would really have, it scores ${auc("leaky_live")}.`;
+  lead = `Scores are ROC AUC. The features used records that had not happened, or had not arrived, when each prediction was made. A model trained on features rebuilt without them scores ${auc("correct")}, which is the number to plan around.`;
+} else if (T.confirmed) {
+  title = `${int(T.affected_predictions)} of ${int(T.predictions)} predictions used information that was not available yet`;
+  lead = "Temvian rebuilt every feature using only the records that had occurred and arrived by each prediction time, then compared the results.";
+} else {
+  title = "No confirmed temporal leakage in the audited features";
+  lead = "Every audited value could be rebuilt from records that were available in time, apart from any suspicious or unverifiable values listed below.";
+}
+document.title = `${S.name} | Temvian`;
+app.append(
+  el("div", { class: "top" }, el("span", {}, `Temvian ${S.temvian_version} · ${S.name}`),
+    el("span", { class: `verdict ${S.passed ? "pass" : "fail"}` }, S.passed ? "✓ Configured checks passed" : "✕ Configured checks failed")),
+  el("h1", {}, title), el("p", { class: "quiet" }, lead));
+
+const total = Object.values(D.timings).reduce((a, b) => a + b, 0);
+const records = S.inputs.filter(i => !["predictions", "observed", "labels"].includes(i.dataset)).reduce((a, i) => a + i.rows, 0);
+const tile = (label, value, note) => el("div", { class: "tile" }, el("div", { class: "label" }, label), el("div", { class: "value" }, value), el("div", { class: "note" }, note));
+app.append(el("section", { class: "tiles" },
+  tile("Predictions affected", pct(T.affected_predictions, T.predictions), `${int(T.affected_predictions)} of ${int(T.predictions)}`),
+  tile("Leaked feature values", int(T.confirmed), `${pct(T.confirmed, T.feature_values)} of ${int(T.feature_values)} checked`),
+  tile("Features with leakage", `${S.features.filter(f => f.confirmed).length} of ${T.features}`, "confirmed violations"),
+  tile("Processing time", secs(total), `${int(records)} source records`)));
+
+/* Model comparison */
+if (D.models) {
+  const M = D.models, narrow = innerWidth < 700, W = narrow ? 400 : 1040, left = narrow ? 14 : 290, right = narrow ? 50 : 60, h = narrow ? 58 : 46, H = M.runs.length * h + 44, x = v => left + v * (W - left - right);
+  const g = s("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%", role: "img", "aria-label": "ROC AUC by pipeline" });
+  for (const t of [0, .25, .5, .75, 1]) g.append(
+    s("line", { x1: x(t), x2: x(t), y1: 18, y2: H - 24, stroke: "var(--grid)" }),
+    s("text", { x: x(t), y: H - 6, "text-anchor": "middle", class: "q" }, t.toFixed(2)));
+  M.runs.forEach((r, i) => {
+    const y = (narrow ? 42 : 26) + i * h, m = r.metrics, end = x(m.roc_auc), fill = r.key === "leaky_offline" ? "var(--bad)" : "var(--known)";
+    const row = s("g", { class: "row", tabindex: 0, "aria-label": `${r.name}: ROC AUC ${m.roc_auc}` },
+      s("rect", { class: "hit", x: 0, y: y - (narrow ? 22 : 8), width: W, height: h - 4, fill: "transparent", rx: 6 }),
+      s("text", narrow ? { x: left, y: y - 7 } : { x: 4, y: y + 15 }, r.name),
+      s("path", { d: `M${x(0)} ${y}H${end - 4}q4 0 4 4v14q0 4 -4 4H${x(0)}z`, fill }),
+      s("text", { x: end + 9, y: y + 16, style: "font-weight:650" }, m.roc_auc.toFixed(3)));
+    hover(row, `${r.name}\nROC AUC ${m.roc_auc.toFixed(3)} (95% interval ${m.roc_auc_low.toFixed(3)} to ${m.roc_auc_high.toFixed(3)})\n${r.note}`);
+    g.append(row);
+  });
+  g.append(s("line", { x1: x(.5), x2: x(.5), y1: 18, y2: H - 24, stroke: "var(--ink-2)", "stroke-width": 1.5, "stroke-dasharray": "6 4" }),
+    s("text", { x: x(.5), y: 12, "text-anchor": "middle", class: "q" }, "random guessing 0.50"));
+  app.append(el("section", {}, el("h2", {}, "Model performance before and after"),
+    el("p", { class: "quiet" }, `${M.task}. ROC AUC on the ${int(M.test_rows)} most recent predictions, after training on ${int(M.train_rows)} earlier ones. Red marks the misleading score.`),
+    el("div", { class: "scroll" }, g),
+    el("details", {}, el("summary", {}, "All metrics and evaluation details"),
+      table(["Pipeline", "ROC AUC", "95% interval", "Average precision", "Brier score (lower is better)"],
+        M.runs.map(r => [r.name, r.metrics.roc_auc.toFixed(3), `${r.metrics.roc_auc_low.toFixed(3)} to ${r.metrics.roc_auc_high.toFixed(3)}`, r.metrics.average_precision.toFixed(3), r.metrics.brier.toFixed(3)]), [1, 2, 3, 4]),
+      el("p", { class: "quiet", style: "margin-top:10px" }, `Model: ${M.model}. Split: ${M.split}. ${int(M.purged_rows)} training rows were dropped because their outcome was not known when evaluation began. ${Math.round(M.test_positive_rate * 100)}% of evaluated rows are positive. These numbers describe this dataset only.`))));
+}
+
+/* Timeline */
+if (D.examples.length) {
+  const pick = el("select", { onchange: () => { fillFeatures(); draw(); } }), feat = el("select", { onchange: draw }), out = el("div");
+  D.examples.forEach((e, i) => { const n = e.features.filter(f => f.status === "confirmed").length;
+    pick.append(el("option", { value: i }, `${e.prediction_id} (${n ? n + " leaked" : "no confirmed leaks"})`)); });
+  const mark = (state, x1, x2, y) => {
+    const bad = ["future_event", "late_arrival", "future_correction", "assumed_availability"].includes(state);
+    const color = bad ? "var(--bad)" : state === "known" ? "var(--known)" : state === "unknown_availability" ? "var(--warn)" : "var(--muted)";
+    const g = s("g", {}, s("line", { x1, x2, y1: y, y2: y, stroke: color, "stroke-width": 2 }), s("circle", { cx: x1, cy: y, r: 4.5, fill: "var(--surface)", stroke: color, "stroke-width": 2 }));
+    if (state !== "unknown_availability") g.append(bad ? s("path", { d: `M${x2} ${y - 6.5}l6.5 6.5l-6.5 6.5l-6.5 -6.5z`, fill: color, stroke: "var(--surface)", "stroke-width": 1.5 }) : s("circle", { cx: x2, cy: y, r: 5, fill: color, stroke: "var(--surface)", "stroke-width": 1.5 }));
+    return g;
+  };
+  const key = (state, a, b, text) => el("span", {}, s("svg", { width: 40, height: 14 }, mark(state, a, b, 7)), text);
+  const sourceOf = name => S.features.find(f => f.name === name).source;
+  function fillFeatures() {
+    const old = feat.value, e = D.examples[pick.value]; feat.replaceChildren();
+    e.features.forEach(f => feat.append(el("option", { value: f.feature }, `${f.feature} (${f.status})`)));
+    const keep = e.features.find(f => f.feature === old && f.status !== "clean"), first = e.features.find(f => f.status === "confirmed") || e.features[0];
+    feat.value = (keep || first).feature;
+  }
+  function draw() {
+    const e = D.examples[pick.value], f = e.features.find(x => x.feature === feat.value), src = sourceOf(f.feature);
+    const recs = e.records.filter(r => r.source === src), t0 = Date.parse(e.prediction_time), W = 1040, L = 300, R = 30, rowH = 30, top = 34;
+    const answer = el("div", { class: "answer" },
+      el("div", {}, el("span", {}, "Value the pipeline used"), el("b", {}, val(f.used))),
+      el("div", {}, el("span", {}, "Value known at prediction time"), el("b", {}, val(f.corrected))),
+      el("div", {}, el("span", {}, "Prediction made"), el("b", {}, when(e.prediction_time))));
+    if (!recs.length) { out.replaceChildren(answer, el("p", { class: "quiet" }, "This source holds no records for this prediction.")); return; }
+    const times = recs.flatMap(r => [Date.parse(r.event_time), r.available_time ? Date.parse(r.available_time) : null]).filter(t => t != null).concat(t0);
+    let lo = Math.min(...times), hi = Math.max(...times); const pad = Math.max((hi - lo) * .04, 6e4); lo -= pad; hi += pad;
+    const x = t => L + (t - lo) / (hi - lo) * (W - L - R), H = top + recs.length * rowH + 30;
+    const g = s("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%", style: "min-width:720px", role: "group", "aria-label": `Record timeline for ${e.prediction_id}` });
+    g.append(s("rect", { x: x(t0), y: top - 8, width: W - R - x(t0), height: H - top - 18, fill: "var(--bad-wash)" }));
+    const steps = [1, 2, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 4320, 7200, 14400, 28800, 43200].map(m => m * 6e4);
+    const step = steps.find(v => (hi - lo) / v <= 8) || Math.ceil((hi - lo) / 8 / 864e5) * 864e5;
+    for (let t = t0 + Math.ceil((lo - t0) / step) * step; t <= hi; t += step) {
+      const d = (t - t0) / 1000;
+      g.append(s("line", { x1: x(t), x2: x(t), y1: top - 8, y2: H - 26, stroke: "var(--grid)" }));
+      if (d) g.append(s("text", { x: x(t), y: H - 8, "text-anchor": "middle", class: "q" }, (d > 0 ? "+" : "−") + span(Math.abs(d))));
+    }
+    recs.forEach((r, i) => {
+      const y = top + i * rowH + 10, a = x(Date.parse(r.event_time)), b = r.available_time ? x(Date.parse(r.available_time)) : a;
+      const text = r.values || r.record_id, short = text.length > 44 ? text.slice(0, 43) + "…" : text;
+      const row = s("g", { class: "row", tabindex: 0, "aria-label": `${r.record_id}, ${KIND[r.state]}` },
+        s("rect", { class: "hit", x: 0, y: y - rowH / 2, width: W, height: rowH, fill: "transparent" }),
+        s("text", { x: 4, y: y + 4, class: r.state === "known" ? null : "q" }, short), mark(r.state, a, b, y));
+      hover(row, `${KIND[r.state]}\n${text}\nRecord ${r.record_id} (${src}, row ${r.row})\nOccurred ${when(r.event_time)}\nAvailable ${when(r.available_time)}`);
+      g.append(row);
+    });
+    g.append(s("line", { x1: x(t0), x2: x(t0), y1: top - 12, y2: H - 26, stroke: "var(--ink)", "stroke-width": 2 }),
+      s("text", { x: x(t0), y: 14, "text-anchor": x(t0) > W - 120 ? "end" : x(t0) < L + 60 ? "start" : "middle", style: "font-weight:650" }, "Prediction made"));
+    const more = recs.length >= 14 ? " Only the 14 most relevant records are shown." : "";
+    out.replaceChildren(answer, el("div", { class: "scroll" }, g),
+      el("div", { class: "legend" }, key("known", 6, 33, "Occurred, then became available in time"), key("late_arrival", 6, 32, "Available only after the prediction"),
+        recs.some(r => r.state === "replaced") ? key("replaced", 6, 33, "Replaced by a newer version in time") : null,
+        recs.some(r => r.state === "unknown_availability") ? key("unknown_availability", 20, 20, "Arrival time unknown") : null),
+      el("p", { class: "quiet" }, `Records from “${src}”. Anything that lands in the shaded area could not have been used honestly.${more}`));
+  }
+  app.append(el("section", {}, el("h2", {}, "What was known, and when"),
+    el("p", { class: "quiet" }, "Each line runs from the moment a record occurred to the moment it could first be read."),
+    el("div", { class: "controls" }, el("label", { class: "field" }, "Prediction", pick), el("label", { class: "field" }, "Feature", feat)), out));
+  fillFeatures(); draw();
+}
+
+/* Features */
+app.append(el("section", {}, el("h2", {}, "Affected features"),
+  el("p", { class: "quiet" }, "Share of predictions whose value depended on unavailable records. One value can involve several kinds of violation."),
+  table(["Feature", "Predictions affected", "Future events", "Late arrivals", "Later corrections", "Suspicious", "Unverifiable", "Furthest look ahead"],
+    S.features.map(f => [el("code", {}, f.name),
+      el("div", { class: "share-cell" }, f.confirmed ? el("span", { class: "share", style: `width:${Math.max(2, 120 * f.confirmed / T.predictions)}px;margin-right:8px` }) : null, f.confirmed ? `${pct(f.confirmed, T.predictions)}` : "none"),
+      int(f.violations.future_event), int(f.violations.late_arrival), int(f.violations.future_correction), int(f.suspicious), int(f.unverifiable), f.max_lead_seconds ? span(f.max_lead_seconds) : ""]), [2, 3, 4, 5, 6, 7])));
+
+/* Findings */
+if (D.findings.length) {
+  const names = [...new Set(D.findings.map(f => f.feature))], states = [...new Set(D.findings.map(f => f.status))];
+  const fSel = el("select", { onchange: list }, el("option", { value: "" }, "All features"), names.map(n => el("option", { value: n }, n)));
+  const sSel = el("select", { onchange: list }, el("option", { value: "" }, "All results"), states.map(n => el("option", { value: n }, n)));
+  const q = el("input", { type: "search", placeholder: "Prediction id", oninput: list }), body = el("tbody"), note = el("p", { class: "quiet", role: "status" });
+  function list() {
+    const hits = D.findings.filter(f => (!fSel.value || f.feature === fSel.value) && (!sSel.value || f.status === sSel.value) && String(f.prediction_id).toLowerCase().includes(q.value.trim().toLowerCase()));
+    body.replaceChildren(...hits.slice(0, 12).map(f => {
+      const button = el("button", { "aria-expanded": "false" }, String(f.prediction_id));
+      const row = el("tr", { class: "pick" }, el("td", {}, button), el("td", {}, el("code", {}, f.feature)), el("td", {}, status(f.status)),
+        el("td", {}, f.violations ? f.violations.split(";").map(k => KIND[k]).join("; ") : REASON[f.reason]), el("td", { class: "num" }, val(f.used_value)), el("td", { class: "num" }, val(f.corrected_value)));
+      row.addEventListener("click", () => {
+        const open = row.nextSibling && row.nextSibling.classList && row.nextSibling.classList.contains("detail");
+        button.setAttribute("aria-expanded", String(!open));
+        if (open) return row.nextSibling.remove();
+        const inner = f.evidence.length ? [el("p", {}, `${REASON[f.reason]}. Prediction made ${when(f.prediction_time)}. Showing ${f.evidence.length} of ${int(f.evidence_total)} source record${f.evidence_total === 1 ? "" : "s"}.`),
+          table(["Source record", "Violation", "Value", "Occurred", "Available", "Known after prediction"], f.evidence.map(e => [el("span", { class: "mono" }, `${e.source} row ${e.source_row} (${e.record_id})`), KIND[e.violation], e.source_value == null ? "" : val(e.source_value), when(e.event_time), when(e.available_time), e.available_time ? span(e.lead_seconds) : "unknown"]), [5])]
+          : [el("p", {}, `${REASON[f.reason]}. No single source record explains it.`)];
+        row.after(el("tr", { class: "detail" }, el("td", { colspan: 6 }, inner)));
+      });
+      return row;
+    }));
+    note.textContent = hits.length ? `Showing ${Math.min(12, hits.length)} of ${hits.length} sampled findings. The complete list is in findings.csv and evidence.csv.` : "No sampled finding matches these filters. The complete list is in findings.csv.";
+  }
+  app.append(el("section", {}, el("h2", {}, "Source-record evidence"), el("p", { class: "quiet" }, "Select a prediction to see the exact records behind the finding."),
+    el("div", { class: "controls" }, el("label", { class: "field" }, "Feature", fSel), el("label", { class: "field" }, "Result", sSel), el("label", { class: "field" }, "Search", q)),
+    el("div", { class: "scroll" }, el("table", {}, el("thead", {}, el("tr", {}, ["Prediction", "Feature", "Result", "What went wrong"].map(h => el("th", {}, h)), el("th", { class: "num" }, "Used"), el("th", { class: "num" }, "Corrected"))), body)), note));
+  list();
+}
+
+/* Corrected samples */
+if (D.examples.length) {
+  const names = D.examples[0].features.map(f => f.feature);
+  app.append(el("section", {}, el("h2", {}, "Corrected feature samples"),
+    el("p", { class: "quiet" }, "Struck-through values came from the audited calculation. Bold values replace them in the corrected dataset."),
+    table(["Prediction", ...names], D.examples.slice(0, 8).map(e => [el("span", { class: "mono" }, e.prediction_id), ...e.features.map(f => f.status === "clean" || f.used === f.corrected ? val(f.corrected) : el("span", {}, el("span", { class: "was" }, val(f.used)), el("span", { class: "changed" }, val(f.corrected))))]), names.map((_, i) => i + 1))));
+}
+
+/* Notes and run details */
+const notes = el("section", {}, el("h2", {}, "Dataset-level observations"));
+if (S.dataset_findings.length || S.data_issues.length) {
+  if (S.dataset_findings.length) notes.append(table(["Result", "Subject", "Observation"], S.dataset_findings.map(f => [status(f.status), f.subject, `${f.detail} (${int(f.count)} rows)`])));
+  if (S.data_issues.length) notes.append(table(["Data issue", "Rows", "Handling"], S.data_issues.map(i => [i.dataset, int(i.count), i.detail]), [1]));
+} else notes.append(el("p", { class: "quiet" }, "No unusual timestamp patterns or data problems were found."));
+const label = { load: "Load and validate", reconstruct: "Rebuild features", classify: "Classify differences", summarize: "Summarize" };
+app.append(el("div", { class: "two" }, notes, el("section", {}, el("h2", {}, "Dataset processing time"),
+  table(["Stage", "Time"], [...Object.entries(D.timings).map(([k, v]) => [label[k] || k, secs(v)]), [el("b", {}, "Total"), el("b", {}, secs(total))]], [1]),
+  el("p", { class: "quiet", style: "margin-top:10px" }, "Measured on the machine that produced this report. Excludes model training and file export."))));
+app.append(el("section", {}, el("h2", {}, "Scope and reproducibility"),
+  el("p", {}, "Temvian checks the configured features for the temporal leakage patterns it is designed to detect. It cannot prove that a dataset is free of every form of leakage, and its conclusions are only as reliable as the timestamps it is given."),
+  table(["Input", "File", "Rows", "SHA-256"], S.inputs.map(i => [i.dataset, i.file || "in memory", int(i.rows), el("span", { class: "mono" }, i.sha256 ? i.sha256.slice(0, 16) + "…" : "")]), [2]),
+  el("details", { style: "margin-top:12px" }, el("summary", {}, "Configuration used"), el("pre", {}, JSON.stringify(S.config, null, 2)))));
+</script>
+</body>
+</html>

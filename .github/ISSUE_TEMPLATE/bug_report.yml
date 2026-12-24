@@ -1,0 +1,24 @@
+name: Bug report
+description: Something crashed or a result looks wrong
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Configuration and a few rows of made-up data that reproduce it
+      description: Please do not include private data.
+      render: yaml
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Output of `temvian --version`, plus your Python version and operating system
+    validations:
+      required: true

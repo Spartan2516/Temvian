@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Temvian: find temporal data leakage in ML datasets</title>
+<meta name="description" content="Temvian rebuilds what your data knew at each prediction time and shows which features used information from the future. Free, open source and local.">
+<style>
+:root { color-scheme: light dark; --page: #f9f9f9; --surface: #fff; --ink: #191919; --ink-2: #5f5f5f; --grid: #dcdcdc; --known: #257de0; --bad: #dc3c3d; --wash: rgba(220,60,61,.07); --action: #1b64be; }
+@media (prefers-color-scheme: dark) { :root { --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #a6a6a6; --grid: #383838; --known: #338ced; --bad: #eb6263; --wash: rgba(235,98,99,.1); --action: #2370cd; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 17px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main, footer { max-width: 860px; margin: 0 auto; padding: 0 24px; }
+header { max-width: 860px; margin: 0 auto; padding: 24px; display: flex; justify-content: space-between; gap: 16px; }
+header b { font-size: 18px; }
+a { color: var(--known); text-underline-offset: 3px; }
+h1 { font-size: clamp(30px, 5.4vw, 46px); line-height: 1.12; letter-spacing: -.02em; margin: 36px 0 16px; text-wrap: balance; }
+h2 { font-size: 23px; margin: 56px 0 8px; line-height: 1.3; }
+p { margin: 0 0 16px; max-width: 65ch; }
+.lead { font-size: 19px; color: var(--ink-2); }
+.actions { display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: center; margin: 26px 0 0; }
+.button { background: var(--action); color: #fff; text-decoration: none; font-weight: 600; padding: 11px 20px; border-radius: 8px; }
+:focus-visible { outline: 3px solid var(--known); outline-offset: 3px; }
+.scores { display: grid; grid-template-columns: repeat(3, 1fr); margin: 20px 0; border-block: 1px solid var(--grid); }
+.scores div { padding: 16px 20px 16px 0; } .scores div + div { border-left: 1px solid var(--grid); padding-left: 20px; }
+.scores b { display: block; font-size: 38px; line-height: 1.2; font-weight: 650; }
+.scores span { color: var(--ink-2); font-size: 15px; line-height: 1.4; display: block; }
+.figure { overflow-x: auto; background: var(--surface); border: 1px solid var(--grid); border-radius: 10px; padding: 14px; margin: 18px 0; }
+svg text { fill: var(--ink); font: 14px system-ui, -apple-system, "Segoe UI", sans-serif; } svg .q { fill: var(--ink-2); }
+pre { background: var(--surface); border: 1px solid var(--grid); border-radius: 8px; padding: 14px 16px; overflow-x: auto; font: 14px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+footer { color: var(--ink-2); font-size: 15px; padding: 56px 24px 40px; }
+@media (max-width: 620px) { .scores { grid-template-columns: 1fr; } .scores div + div { border-left: 0; border-top: 1px solid var(--grid); padding-left: 0; } h1 { margin-top: 16px; } }
+</style>
+</head>
+<body>
+<header><b>Temvian</b><a href="https://github.com/Spartan2516/Temvian">Source on GitHub</a></header>
+<main>
+  <h1>Your model may be scoring well because it can see the future.</h1>
+  <p class="lead">Temvian rebuilds what your data knew at each prediction time. It shows which features used later information, points to the exact source rows, and gives you a corrected dataset.</p>
+  <div class="actions"><a class="button" href="demo/">Open the live report</a><a href="https://github.com/Spartan2516/Temvian#quick-start">Quick start</a></div>
+
+  <h2>One bug, three scores</h2>
+  <p>A demo model predicts late shipments. Its features come from ordinary joins that forget when each record arrived. All scores are ROC AUC, where 0.50 is guessing.</p>
+  <div class="scores">
+    <div><b>[[OFFLINE]]</b><span>What offline testing reported</span></div>
+    <div><b>[[LIVE]]</b><span>The same model with only the information it would really have</span></div>
+    <div><b>[[CORRECT]]</b><span>A model trained on features corrected by Temvian</span></div>
+  </div>
+  <p>Temvian confirmed [[CONFIRMED]] leaked feature values across [[PREDICTIONS]] predictions. The shipments are synthetic, and results on other data will differ.</p>
+
+  <h2>Records have two clocks</h2>
+  <p>Something happens at one time and reaches your database at another. Checking only the first clock lets late records slip into training data.</p>
+  <div class="figure">
+    <svg viewBox="0 0 800 176" width="100%" style="min-width:600px" role="img" aria-label="Three records on a timeline. One arrives before the prediction. One happens before it but arrives after. One happens entirely after.">
+      <rect x="470" y="28" width="320" height="140" fill="var(--wash)"/>
+      <line x1="470" x2="470" y1="24" y2="168" stroke="var(--ink)" stroke-width="2"/><text x="470" y="16" text-anchor="middle" style="font-weight:650">Prediction made</text>
+      <text x="8" y="57">Safe to use</text><line x1="230" x2="330" y1="52" y2="52" stroke="var(--known)" stroke-width="2"/><circle cx="230" cy="52" r="5" fill="var(--surface)" stroke="var(--known)" stroke-width="2"/><circle cx="330" cy="52" r="6" fill="var(--known)"/>
+      <text x="230" y="80" text-anchor="middle" class="q">happened</text><text x="330" y="80" text-anchor="middle" class="q">arrived</text>
+      <text x="8" y="111">Arrived too late</text><line x1="380" x2="590" y1="106" y2="106" stroke="var(--bad)" stroke-width="2"/><circle cx="380" cy="106" r="5" fill="var(--surface)" stroke="var(--bad)" stroke-width="2"/><path d="M590 98l8 8l-8 8l-8 -8z" fill="var(--bad)"/>
+      <text x="8" y="151">Had not happened yet</text><line x1="640" x2="720" y1="146" y2="146" stroke="var(--bad)" stroke-width="2"/><circle cx="640" cy="146" r="5" fill="var(--surface)" stroke="var(--bad)" stroke-width="2"/><path d="M720 138l8 8l-8 8l-8 -8z" fill="var(--bad)"/>
+    </svg>
+  </div>
+
+  <h2>Run it on your own data</h2>
+  <p>This site only shows a finished example and cannot receive files. Audits run on your computer, and your data stays there. You need Python 3.11 or newer.</p>
+  <pre>pip install "temvian[demo] @ https://github.com/Spartan2516/Temvian/releases/download/v[[VERSION]]/temvian-[[VERSION]]-py3-none-any.whl"
+temvian demo                  # rebuild the live report yourself
+temvian init                  # create a configuration for your CSV or Parquet files
+temvian audit temvian.yaml    # write the report and the corrected features</pre>
+  <p>The <a href="https://github.com/Spartan2516/Temvian/blob/main/docs/configuration.md">configuration reference</a> explains every setting. In CI, add <code>--ci</code> and the build fails when leakage is confirmed.</p>
+  <p>Temvian detects the temporal patterns you configure. It cannot prove that a dataset is free of every kind of leakage. The <a href="https://github.com/Spartan2516/Temvian#limitations">limitations</a> are listed in the README.</p>
+</main>
+<footer>Temvian [[VERSION]] is free and open source under the MIT license. Built by <a href="https://github.com/Spartan2516">Yash Patel</a>.</footer>
+</body>
+</html>

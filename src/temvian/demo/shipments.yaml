@@ -1,0 +1,73 @@
+# Audits the features produced by the deliberately leaky shipment pipeline.
+version: 1
+name: Shipment delay features
+
+predictions:
+  path: data/shipments.parquet
+  id: shipment_id
+  time: predicted_at
+
+sources:
+  scans:
+    path: data/scans.parquet
+    entity: [shipment_id]
+    event_time: scanned_at
+    available_time: ingested_at
+    record_id: scan_id
+    version: revision
+  deliveries:
+    path: data/deliveries.parquet
+    entity: [carrier, lane]
+    event_time: delivered_at
+    available_time: reported_at
+    record_id: shipment_id
+  weights:
+    path: data/weights.parquet
+    entity: [shipment_id]
+    event_time: booked_at
+    available_time: recorded_at
+    record_id: shipment_id
+    version: revision
+
+features:
+  - name: latest_delay_minutes
+    source: scans
+    agg: last
+    column: delay_minutes
+  - name: scan_count
+    source: scans
+    agg: count
+  - name: exception_count
+    source: scans
+    agg: count
+    where:
+      - {column: exception, value: true}
+  - name: lane_late_rate_30d
+    source: deliveries
+    agg: mean
+    column: was_late
+    window: 30d
+  - name: lane_deliveries_30d
+    source: deliveries
+    agg: count
+    window: 30d
+  - name: weight_kg
+    source: weights
+    agg: last
+    column: weight_kg
+  - name: seconds_since_booking
+    source: weights
+    agg: seconds_since_last
+
+observed:
+  path: data/leaky_features.parquet
+  id: shipment_id
+
+labels:
+  path: data/labels.parquet
+  id: shipment_id
+  column: delivered_late
+  time: known_at
+
+checks:
+  max_confirmed: 0
